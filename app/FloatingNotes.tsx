@@ -68,8 +68,8 @@ export default function FloatingNotes({ mode, onClose }: { mode: FloatingNotesMo
     setNotes(localNotes);
 
     try {
-      const { data: { session } } = await supabase.auth.getSession();
-      const user = session?.user;
+      const { data: { user }, error: authError } = await supabase.auth.getUser();
+      if (authError) return;
       if (!user) {
         setBusy(false);
         return;
@@ -78,6 +78,7 @@ export default function FloatingNotes({ mode, onClose }: { mode: FloatingNotesMo
       const { data, error } = await supabase
         .from('notes')
         .select('id,subject,body,created_at,updated_at')
+        .eq('user_id', user.id)
         .order('updated_at', { ascending: false });
 
       if (!error && data) setNotes(data as NoteRecord[]);
@@ -146,8 +147,8 @@ export default function FloatingNotes({ mode, onClose }: { mode: FloatingNotesMo
 
     // Cloud sync is optional and never blocks creating/saving the note locally.
     try {
-      const { data: { session } } = await supabase.auth.getSession();
-      const user = session?.user;
+      const { data: { user }, error: authError } = await supabase.auth.getUser();
+      if (authError) return;
       if (!user) return;
 
       const payload = {
@@ -158,7 +159,7 @@ export default function FloatingNotes({ mode, onClose }: { mode: FloatingNotesMo
       };
 
       if (noteId && !noteId.startsWith('guest-')) {
-        await supabase.from('notes').update(payload).eq('id', noteId).eq('user_id', session.user.id);
+        await supabase.from('notes').update(payload).eq('id', noteId).eq('user_id', user.id);
       } else {
         await supabase.from('notes').insert(payload);
       }
