@@ -1,5 +1,6 @@
 'use client';
 
+import {accountStorage,accountIndexedDB,accountName} from '../../lib/security/account-storage';
 import {useEffect,useMemo,useState} from 'react';
 import type {CSSProperties} from 'react';
 import {useRouter} from 'next/navigation';
@@ -21,7 +22,7 @@ function buildMetrics(recording:Recording|null):Metric[]{
 }
 function readRecordings():Recording[]{
   try{
-    const raw=window.localStorage.getItem(RECORDINGS_KEY);
+    const raw=accountStorage.getItem(RECORDINGS_KEY);
     if(!raw)return[];
     const parsed=JSON.parse(raw);
     return (Array.isArray(parsed)?parsed:Array.isArray(parsed?.recordings)?parsed.recordings:[]).filter(Boolean);
@@ -31,7 +32,7 @@ function readSelected():Recording|null{
   try{
     const params=new URLSearchParams(window.location.search);
     const id=params.get('analysis');
-    const saved=window.localStorage.getItem(SELECTED_KEY);
+    const saved=accountStorage.getItem(SELECTED_KEY);
     if(saved){
       const parsed=JSON.parse(saved) as Recording;
       if(!id||parsed.id===id)return parsed;
@@ -64,7 +65,7 @@ export default function AnalysisPageClient(){
     const next=recordings[(index+recordings.length)%recordings.length];
     setRecording(next);
     setSelectedMetric(null);
-    try{window.localStorage.setItem(SELECTED_KEY,JSON.stringify(next))}catch{}
+    try{accountStorage.setItem(SELECTED_KEY,JSON.stringify(next))}catch{}
     window.history.replaceState(null,'',`/analise-reunioes?analysis=${encodeURIComponent(next.id)}`);
   };
 

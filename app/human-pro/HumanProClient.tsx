@@ -1,5 +1,6 @@
 'use client';
 
+import {accountStorage,accountIndexedDB,accountName} from '../../lib/security/account-storage';
 import {ChangeEvent,FormEvent,KeyboardEvent,useEffect,useRef,useState} from 'react';
 import {ArrowUp,Mic,Check,Clipboard,Plus,RotateCw,ThumbsDown,ThumbsUp,Volume2,VolumeX,ChevronDown,ChevronRight,Square,X} from 'lucide-react';
 import AppSidebar from '../AppSidebar';
@@ -33,7 +34,7 @@ export default function HumanProClient(){
   const voiceTextRef=useRef('');
 
   useEffect(()=>{
-    try{setProfileName(localStorage.getItem('noza-profile-name')||'Sandro Bello')}catch{}
+    try{setProfileName(accountStorage.getItem('noza-profile-name')||'Sandro Bello')}catch{}
     const updateName=(event:Event)=>{const value=(event as CustomEvent<string>).detail;if(typeof value==='string'&&value.trim())setProfileName(value.trim())};
     const storageName=(event:StorageEvent)=>{if(event.key==='noza-profile-name'&&event.newValue)setProfileName(event.newValue)};
     window.addEventListener('noza:profile-name',updateName);

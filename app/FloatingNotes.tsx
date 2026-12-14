@@ -1,5 +1,6 @@
 'use client';
 
+import {accountStorage,accountIndexedDB,accountName} from '../lib/security/account-storage';
 import { FileText, Plus, Save, X } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { createBrowserSupabaseClient } from '../lib/supabase/client';
@@ -20,7 +21,7 @@ const LAST_SAVED_NOTE_KEY = 'zyvo:last-saved-note';
 
 const readGuestNotes = (): NoteRecord[] => {
   try {
-    const raw = localStorage.getItem(GUEST_NOTES_KEY);
+    const raw = accountStorage.getItem(GUEST_NOTES_KEY);
     return raw ? JSON.parse(raw) as NoteRecord[] : [];
   } catch {
     return [];
@@ -29,7 +30,7 @@ const readGuestNotes = (): NoteRecord[] => {
 
 const writeGuestNotes = (notes: NoteRecord[]) => {
   try {
-    localStorage.setItem(GUEST_NOTES_KEY, JSON.stringify(notes));
+    accountStorage.setItem(GUEST_NOTES_KEY, JSON.stringify(notes));
     return true;
   } catch {
     return false;
@@ -37,7 +38,7 @@ const writeGuestNotes = (notes: NoteRecord[]) => {
 };
 
 const broadcastSavedNote = (note: NoteRecord) => {
-  try { localStorage.setItem(LAST_SAVED_NOTE_KEY, JSON.stringify(note)); } catch {}
+  try { accountStorage.setItem(LAST_SAVED_NOTE_KEY, JSON.stringify(note)); } catch {}
   window.dispatchEvent(new CustomEvent<NoteRecord>('zyvo:note-saved', { detail: note }));
 };
 
@@ -157,7 +158,7 @@ export default function FloatingNotes({ mode, onClose }: { mode: FloatingNotesMo
       };
 
       if (noteId && !noteId.startsWith('guest-')) {
-        await supabase.from('notes').update(payload).eq('id', noteId);
+        await supabase.from('notes').update(payload).eq('id', noteId).eq('user_id', session.user.id);
       } else {
         await supabase.from('notes').insert(payload);
       }

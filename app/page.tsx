@@ -16,7 +16,7 @@ const content: HomeContent = {
     imageUrl: ''
   },
   nextMeeting: { label: 'Próxima reunião', dateTime: '14:00 — 30 Set 2026' },
-  profile: { name: 'Sandro', avatarUrl: '', planLabel: 'PRO' },
+  profile: { name: 'Usuário', avatarUrl: '', planLabel: 'PRO' },
   navigation: {
     searchPlaceholder: 'Buscar',
     top: ['Início','Skills','Agenda','Planos e Preços'],

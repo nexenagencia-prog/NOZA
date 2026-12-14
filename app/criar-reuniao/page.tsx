@@ -1,5 +1,6 @@
 'use client';
 
+import {accountStorage,accountIndexedDB,accountName} from '../../lib/security/account-storage';
 import {useMemo,useState} from 'react';
 import {useRouter} from 'next/navigation';
 import {ArrowRight,BrainCircuit,BriefcaseBusiness,CalendarDays,Check,ChevronRight,CircleDollarSign,GraduationCap,Handshake,Mic2,Plus,Presentation,Target,Users,X} from 'lucide-react';
@@ -81,7 +82,7 @@ export default function CriarReuniao(){
   const toggle=(skill:string)=>setSelectedSkills(list=>list.includes(skill)?list.filter(item=>item!==skill):[...list,skill]);
   const diagnosis=useMemo(()=>diagnoseMeeting({type:current.label,person,goal,context,deep,skills}),[current.label,person,goal,context,deep,skills]);
   const payload=()=>({id:'meeting-'+Date.now(),type:current.label,person,goal,context,skills,deep,guests:inviteGuests,members:members.filter(member=>selectedMembers.includes(member.id)),date:meetingDate,time:meetingTime,subject:subject.trim()||goal.trim()||current.label,diagnosis,createdAt:new Date().toISOString()});
-  const storePreparation=()=>{const data=payload();try{localStorage.setItem('noza-meeting-preparation',JSON.stringify(data));localStorage.setItem('noza-meeting-skills',JSON.stringify(skills))}catch{}return data};
+  const storePreparation=()=>{const data=payload();try{accountStorage.setItem('noza-meeting-preparation',JSON.stringify(data));accountStorage.setItem('noza-meeting-skills',JSON.stringify(skills))}catch{}return data};
   const savePreparation=()=>{storePreparation();setShowDiagnosis(true);setNotice('Preparação salva. Você pode voltar a ela quando quiser.')};
   const enterSpace=()=>{storePreparation();router.push('/space')};
   const addInviteGuest=()=>{const email=memberName.trim().toLowerCase();if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){setNotice('Digite um e-mail válido para enviar o convite.');return}if(inviteGuests.some(guest=>guest.email===email)){setNotice('Esse e-mail já está na lista de convidados.');return}if(inviteGuests.length>=20){setNotice('A reunião aceita até 20 convidados por e-mail.');return}setInviteGuests(list=>[...list,{email,name:email.split('@')[0]}]);setMemberName('');setNotice('')};

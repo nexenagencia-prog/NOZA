@@ -9,7 +9,7 @@ export async function POST(req:NextRequest){
  try{
   const s=await createServerSupabaseClient();
   const {data:{user}}=await s.auth.getUser();
-  if(!user)return NextResponse.json({error:'Entre na sua conta para participar.'},{status:401});
+  if(!user||user.is_anonymous)return NextResponse.json({error:'Entre na sua conta para participar.'},{status:401});
   const url=process.env.LIVEKIT_URL,key=process.env.LIVEKIT_API_KEY,secret=process.env.LIVEKIT_API_SECRET;
   const dbUrl=process.env.NEXT_PUBLIC_SUPABASE_URL,service=process.env.SUPABASE_SERVICE_ROLE_KEY;
   if(process.env.NOZA_ENABLE_LIVEKIT!=='true'||!url||!key||!secret||!dbUrl||!service)return NextResponse.json({error:'A videoconferência está aguardando configuração do LiveKit.'},{status:503});
@@ -27,12 +27,12 @@ export async function POST(req:NextRequest){
   const invited=Boolean(user.email_confirmed_at&&email&&Array.isArray(meeting.analysis?.agendaGuests)&&meeting.analysis.agendaGuests.some((g:any)=>typeof g?.email==='string'&&g.email.trim().toLowerCase()===email));
   const host=meeting.creator_id===user.id;
   if(!host&&!invited)return NextResponse.json({error:'Você não está autorizado a participar desta sala.'},{status:403});
-  if(['completed','cancelled','canceled'].includes(String(meeting.status)))return NextResponse.json({error:'Esta reunião foi encerrada.'},{status:410});
+  if(['completed','cancelled','canceled'].includes(String(meeting.status))||['completed','cancelled','canceled'].includes(String(meeting.analysis?.agendaStatus)))return NextResponse.json({error:'Esta reunião foi encerrada.'},{status:410});
   const roomName='noza-'+id;
   const rooms=new RoomServiceClient(url.replace(/^wss:/,'https:').replace(/^ws:/,'http:'),key,secret);
   const existing=await rooms.listRooms([roomName]);
   if(!existing.length)await rooms.createRoom({name:roomName,maxParticipants:2,emptyTimeout:60,departureTimeout:30});
-  const token=new AccessToken(key,secret,{identity:user.id,name:String(user.user_metadata?.full_name||user.user_metadata?.name||'Participante').slice(0,80),ttl:'5m'});
+  const token=new AccessToken(key,secret,{identity:user.id,name:String(user.user_metadata?.full_name||user.user_metadata?.name||'Participante').slice(0,80),ttl:'90s'});
   token.addGrant({roomJoin:true,room:roomName,canPublish:true,canSubscribe:true,canPublishData:true});
   return NextResponse.json({url,token:await token.toJwt(),room:id,host},{headers:{'Cache-Control':'no-store'}});
  }catch(error){console.error('Space token failed',error instanceof Error?error.name:'unknown');return NextResponse.json({error:'Não foi possível conectar à sala.'},{status:503});}

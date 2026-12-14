@@ -3,6 +3,7 @@ import './logo.css';
 import './mobile.css';
 import './tablet.css';
 import type { Metadata } from 'next';
+import AccountBoundary from './AccountBoundary';
 import GlobalFloatingTools from './GlobalFloatingTools';
 
 export const metadata: Metadata = {
@@ -14,8 +15,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
   return (
     <html lang="pt-BR" data-noza-layout="fixed-sidebar">
       <body>
-        {children}
-        <GlobalFloatingTools />
+        <AccountBoundary tools={<GlobalFloatingTools />}>{children}</AccountBoundary>
       </body>
     </html>
   );

@@ -1,4 +1,5 @@
 'use client';
+import {accountStorage,accountIndexedDB,accountName} from '../lib/security/account-storage';
 // NOZA production sync
 
 import {ArrowLeft,ArrowRight,BrainCircuit,Focus,Route,ScanLine,TrendingUp} from 'lucide-react';
@@ -23,7 +24,7 @@ export default function HomeClient({content}:{content:HomeContent}){
   const[expanded,setExpanded]=useState(false);
   const[slide,setSlide]=useState(0);
   const[loaded,setLoaded]=useState(false);
-  const[homeName,setHomeName]=useState(content.profile.name);
+  const[homeName,setHomeName]=useState(accountName());
   const[calculatorOpen,setCalculatorOpen]=useState(false);
   const[notesMode,setNotesMode]=useState<FloatingNotesMode>(null);
   const[focusLabel,setFocusLabel]=useState('Performance estratégica');
@@ -50,14 +51,14 @@ export default function HomeClient({content}:{content:HomeContent}){
     return()=>clearInterval(timer);
   },[slides.length,content.carouselIntervalMs]);
   useEffect(()=>setSlide(0),[slides]);
-  useEffect(()=>{try{const raw=localStorage.getItem('noza-cognitive-selected-topics');if(raw){const topics=JSON.parse(raw) as string[];if(topics.length){const groups=[{label:'Estratégia cognitiva',keys:['Cognição','Raciocínio','Investigação','Percepção','Metacognição']},{label:'Influência estratégica',keys:['Persuasão','Influência','Vendas','Objeções','Psicologia']},{label:'Adaptação estratégica',keys:['Adaptabilidade','Atualização','Repertório']}];const ranked=groups.map(g=>({...g,n:g.keys.filter(k=>topics.includes(k)).length})).sort((a,b)=>b.n-a.n);setFocusLabel(ranked[0].n?ranked[0].label:'Performance estratégica')}}}catch{}},[]);
+  useEffect(()=>{try{const raw=accountStorage.getItem('noza-cognitive-selected-topics');if(raw){const topics=JSON.parse(raw) as string[];if(topics.length){const groups=[{label:'Estratégia cognitiva',keys:['Cognição','Raciocínio','Investigação','Percepção','Metacognição']},{label:'Influência estratégica',keys:['Persuasão','Influência','Vendas','Objeções','Psicologia']},{label:'Adaptação estratégica',keys:['Adaptabilidade','Atualização','Repertório']}];const ranked=groups.map(g=>({...g,n:g.keys.filter(k=>topics.includes(k)).length})).sort((a,b)=>b.n-a.n);setFocusLabel(ranked[0].n?ranked[0].label:'Performance estratégica')}}}catch{}},[]);
   useEffect(()=>{try{
-    const history=localStorage.getItem('noza-cognitive-history');
-    const baseline=localStorage.getItem('noza-cognitive-baseline');
-    const selected=localStorage.getItem('noza-cognitive-selected-topics');
+    const history=accountStorage.getItem('noza-cognitive-history');
+    const baseline=accountStorage.getItem('noza-cognitive-baseline');
+    const selected=accountStorage.getItem('noza-cognitive-selected-topics');
     setHasNozaHistory(Boolean((history&&history!=='[]')||baseline||(selected&&selected!=='[]')));
   }catch{}},[]);
-  useEffect(()=>{try{const saved=localStorage.getItem('noza-profile-name');if(saved)setHomeName(saved)}catch{};const sync=(e:any)=>setHomeName(e.detail||content.profile.name);window.addEventListener('noza:profile-name',sync);return()=>window.removeEventListener('noza:profile-name',sync)},[content.profile.name]);
+  useEffect(()=>{try{const saved=accountStorage.getItem('noza-profile-name');if(saved)setHomeName(saved)}catch{};const sync=(e:any)=>setHomeName(e.detail||accountName());window.addEventListener('noza:profile-name',sync);return()=>window.removeEventListener('noza:profile-name',sync)},[content.profile.name]);
 
   const go=(direction:number)=>setSlide(currentSlide=>slides.length?(currentSlide+direction+slides.length)%slides.length:0);
   const current=slides[slide];

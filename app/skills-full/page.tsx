@@ -1,4 +1,5 @@
 'use client';
+import {accountStorage,accountIndexedDB,accountName} from '../../lib/security/account-storage';
 import {useEffect,useState} from 'react';
 import Brain3D from './Brain3D';
 import AppSidebar from '../AppSidebar';
@@ -28,7 +29,7 @@ export default function Page(){
  const [speaking,setSpeaking]=useState(false);
  useEffect(()=>{
    const readAvatar=()=>{
-     try{setProfileAvatar(localStorage.getItem('zyvo-profile-avatar')||'');setProfileName((localStorage.getItem('noza-profile-name')||'Sandro').trim().split(/\s+/)[0]||'Sandro')}catch{setProfileAvatar('');setProfileName('Sandro')}
+     try{setProfileAvatar(accountStorage.getItem('zyvo-profile-avatar')||'');setProfileName((accountStorage.getItem('noza-profile-name')||'Sandro').trim().split(/\s+/)[0]||'Sandro')}catch{setProfileAvatar('');setProfileName('Sandro')}
    };
    readAvatar();
    window.addEventListener('storage',readAvatar);
@@ -51,11 +52,11 @@ export default function Page(){
  };
  const toggleVoice=()=>{
    const next=!voiceOn;setVoiceOn(next);
-   try{localStorage.setItem('noza-performance-voice',next?'on':'off')}catch{}
+   try{accountStorage.setItem('noza-performance-voice',next?'on':'off')}catch{}
    if(!next&&typeof window!=='undefined'&&'speechSynthesis' in window){window.speechSynthesis.cancel();setSpeaking(false);return}
    if(next)speak(performanceScore>0?'Bom dia, '+profileName+'. Seu índice de performance atual é '+performanceScore+'.':'Bom dia, '+profileName+'. Sua performance está zerada porque ainda não há evidências de reuniões ou calibragem.');
  };
- useEffect(()=>{try{setVoiceOn(localStorage.getItem('noza-performance-voice')==='on')}catch{};return()=>{if(typeof window!=='undefined'&&'speechSynthesis' in window)window.speechSynthesis.cancel()}},[]);
+ useEffect(()=>{try{setVoiceOn(accountStorage.getItem('noza-performance-voice')==='on')}catch{};return()=>{if(typeof window!=='undefined'&&'speechSynthesis' in window)window.speechSynthesis.cancel()}},[]);
 
  const[active,setActive]=useState(skills[0]);
  const insight={impact:'0',lead:'Ainda não há evidências desta skill.',read:'O score começa em zero e permanece assim até uma reunião analisada ou uma calibragem registrada.',change:'Participe de uma reunião ou conclua a calibragem para começar a formar um perfil baseado em dados reais.',path:'Sem evidências → reunião ou calibragem → primeira leitura.'};

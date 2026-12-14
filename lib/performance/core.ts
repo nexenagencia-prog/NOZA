@@ -1,3 +1,4 @@
+import {accountStorage,accountIndexedDB,accountName} from '../../lib/security/account-storage';
 import {createClient} from '../supabase/client';
 
 export const PERFORMANCE_SKILLS=['Percepção','Investigação','Cognição','Raciocínio','Psicologia','Persuasão','Vendas','Objeções','Adaptabilidade','Influência','Repertório','Metacognição'] as const;
@@ -79,8 +80,8 @@ const INITIAL_ZERO_STATE_KEY='noza-performance-zero-state-v1';
 export function resetLegacyPerformanceCacheOnce(){
  if(typeof window==='undefined')return;
  try{
-  if(localStorage.getItem(INITIAL_ZERO_STATE_KEY)==='done')return;
-  ['zyvo-space-messages','noza-performance-baseline','noza-cognitive-performance-baseline','noza-cognitive-calibration-history','noza-cognitive-calibration-focus','noza-cognitive-selected-topics','noza-meeting-performance-history','noza-last-meeting-report'].forEach(key=>localStorage.removeItem(key));
-  localStorage.setItem(INITIAL_ZERO_STATE_KEY,'done');
+  if(accountStorage.getItem(INITIAL_ZERO_STATE_KEY)==='done')return;
+  ['zyvo-space-messages','noza-performance-baseline','noza-cognitive-performance-baseline','noza-cognitive-calibration-history','noza-cognitive-calibration-focus','noza-cognitive-selected-topics','noza-meeting-performance-history','noza-last-meeting-report'].forEach(key=>accountStorage.removeItem(key));
+  accountStorage.setItem(INITIAL_ZERO_STATE_KEY,'done');
  }catch{}
 }

@@ -1,5 +1,6 @@
 'use client';
 
+import {safeReturnPath} from '../../lib/security/navigation.mjs';
 import { FormEvent, useEffect, useState } from 'react';
 import Image from 'next/image';
 import { Mail } from 'lucide-react';
@@ -83,7 +84,7 @@ export default function Login() {
     }
   };
 
-  const returnPath=()=>{const path=new URLSearchParams(location.search).get('next')||'/';return path.startsWith('/')&&!path.startsWith('//')?path:'/'};
+  const returnPath=()=>{const path=new URLSearchParams(location.search).get('next')||'/';return safeReturnPath(path)};
   const google = async () => {
     await s.auth.signInWithOAuth({
       provider: 'google',
