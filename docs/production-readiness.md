@@ -9,3 +9,11 @@ Base: deployment ef28f9391b978d9417096869149b7a3af08880b9 (preserva sete commits
 - Análise: não exibir notas, datas, participantes, progresso ou gravações inventadas. Exibir somente evidências associadas à gravação.
 - Planos: sincronizar Start/Pro/Business com a LP, confirmação do preço de adicionais, assinatura e limites server-side antes de ativar checkout real.
 - Não aprovar produção antes de testes de autenticação, isolamento entre salas, duas redes/dispositivos, gravação, importação, análise, pagamento sandbox e cancelamento.
+
+## LiveKit pilot
+
+- Set NOZA_ENABLE_LIVEKIT=true only on a verified free Build project, with LIVEKIT_URL, LIVEKIT_API_KEY and LIVEKIT_API_SECRET configured in Vercel. Never expose secrets client-side.
+- Pilot limited to two participants per room; authenticated users only, owner or verified invited email. Instant rooms are persisted first. No unrestricted links. Chat uses reliable LiveKit data packets, not permanent history.
+- SDK-based connection and reconnection replace direct peer-to-peer signaling. This is not a verified end-to-end deployment; database policies, token, audio/video and guest invitation must be tested.
+- NOZA_ENABLE_CHECKOUT defaults off; prices in the base checkout follow the LP (Start 59.90, Pro 99.90, Business 199). Business addons displayed at 9.90; checkout for custom addons, usage enforcement and legacy subscriber reconciliation are not implemented. Keep checkout disabled until tested.
+- No paid services enabled and no real payment or AI request made by this change.

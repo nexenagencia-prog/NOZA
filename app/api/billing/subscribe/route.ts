@@ -2,9 +2,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createServerClient } from '@supabase/ssr';
 import { cookies } from 'next/headers';
 
-const PRICES={monthly:{pro:99,performance:149},annual:{pro:79,performance:129}} as const;
-const LEGACY_PRICES={pro:79.9,performance:129.9} as const;
+const PRICES={monthly:{start:59.9,pro:99.9,business:199},annual:{start:47.92,pro:79.92,business:199}} as const;
 export async function POST(req:NextRequest){
+ if(process.env.NOZA_ENABLE_CHECKOUT!=='true')return NextResponse.json({error:'Contratação indisponível durante a validação.'},{status:503});
  const token=process.env.MERCADOPAGO_ACCESS_TOKEN;
  const url=process.env.NEXT_PUBLIC_SUPABASE_URL;
  const key=process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY||process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
@@ -14,19 +14,20 @@ export async function POST(req:NextRequest){
  const {data:{user}}=await supabase.auth.getUser();
  if(!user?.email)return NextResponse.json({error:'Faça login para assinar.'},{status:401});
  const body=await req.json().catch(()=>({}));
- const plan=body.plan as keyof typeof LEGACY_PRICES;
+ const plan=body.plan as keyof typeof PRICES.monthly;
  const requestedBilling=body.billing;
  const billing=requestedBilling==='annual'||requestedBilling==='monthly'?requestedBilling:null;
- const price=billing?PRICES[billing][plan]:LEGACY_PRICES[plan];
+ if(!billing||!['start','pro','business'].includes(plan))return NextResponse.json({error:'Plano inválido.'},{status:400});
+ const price=PRICES[billing][plan];
  if(!price)return NextResponse.json({error:'Plano inválido.'},{status:400});
  const origin=new URL(req.url).origin;
  const external_reference=user.id+'|'+plan+(billing?'|'+billing:'');
  const payload:any={
-   reason:(plan==='pro'?'NOZA PRO':'NOZA PERFORMANCE')+(billing==='annual'?' ANUAL':''),
+   reason:('NOZA '+plan.toUpperCase())+(billing==='annual'?' ANUAL':''),
    external_reference,
    payer_email:user.email,
    back_url:origin+'/planos?billing=return',
-   auto_recurring:{frequency:billing==='annual'?12:1,frequency_type:'months',transaction_amount:price*(billing==='annual'?12:1),currency_id:'BRL',free_trial:{frequency:7,frequency_type:'days'}}
+   auto_recurring:{frequency:billing==='annual'?12:1,frequency_type:'months',transaction_amount:Math.round(price*(billing==='annual'?12:1)*100)/100,currency_id:'BRL',free_trial:{frequency:7,frequency_type:'days'}}
  };
  const mp=await fetch('https://api.mercadopago.com/preapproval',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(payload),cache:'no-store'});
  const data=await mp.json();

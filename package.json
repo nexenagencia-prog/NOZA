@@ -16,7 +16,9 @@
     "react-dom": "19.1.1",
     "three": "^0.180.0",
     "@supabase/ssr": "^0.7.0",
-    "@supabase/supabase-js": "^2.57.4"
+    "@supabase/supabase-js": "^2.57.4",
+    "livekit-client": "2.26.3",
+    "livekit-server-sdk": "2.20.1"
   },
   "devDependencies": {
     "@types/node": "^22",
