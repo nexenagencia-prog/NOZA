@@ -3,6 +3,7 @@ import {useEffect,useRef,useState,useCallback} from 'react';
 import {Room,RoomEvent,Track,type Participant} from 'livekit-client';
 
 export type RoomParticipant={id:string;userId:string;name:string;image:string;activity:string;active:boolean;muted:boolean;cameraOn:boolean;stream?:MediaStream;local:boolean};
+export type TranscriptSegment={id:string;speakerId:string;speaker:string;text:string;at:number;local:boolean};
 export type RoomMessage={id:string;author:string;body:string;time:string;mine:boolean};
 function initialsImage(name:string){return 'data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"><rect width="256" height="256" fill="#25282b"/><text x="128" y="145" text-anchor="middle" fill="#fff" font-family="Arial" font-size="64">'+name.split(/\s+/).map(word=>word[0]).slice(0,2).join('').replace(/[^\p{L}\p{N}]/gu,'')+'</text></svg>')}
 export function useSpaceRoom(stream:MediaStream|null,cameraOn:boolean,micOn:boolean){
@@ -10,6 +11,9 @@ export function useSpaceRoom(stream:MediaStream|null,cameraOn:boolean,micOn:bool
  const [error,setError]=useState('');
  const [messages,setMessages]=useState<RoomMessage[]>([]);
  const [connected,setConnected]=useState(false);
+ const [segments,setSegments]=useState<TranscriptSegment[]>([]);
+ const transcriptRef=useRef<TranscriptSegment[]>([]);
+ const appendSegment=useCallback((segment:TranscriptSegment)=>{if(transcriptRef.current.some(x=>x.id===segment.id))return;transcriptRef.current=[...transcriptRef.current,segment].slice(-4000);setSegments(transcriptRef.current)},[]);
  const [host,setHost]=useState(false);
  const roomRef=useRef<Room|null>(null);
  const latest=useRef({stream,cameraOn,micOn});latest.current={stream,cameraOn,micOn};
@@ -29,7 +33,7 @@ export function useSpaceRoom(stream:MediaStream|null,cameraOn:boolean,micOn:bool
   room.on(RoomEvent.Reconnecting,()=>{if(!disposed){setConnected(false);setError('Reconectando à reunião…')}});
   room.on(RoomEvent.Reconnected,()=>{if(!disposed){setConnected(true);setError('');sync()}});
   room.on(RoomEvent.Disconnected,()=>{if(!disposed){setConnected(false);setParticipants([]);setError('Conexão encerrada. Reabra a sala para entrar novamente.')}});
-  room.on(RoomEvent.DataReceived,(payload,participant,_kind,topic)=>{if(disposed||!participant||topic!=='noza-chat')return;try{const data=JSON.parse(new TextDecoder().decode(payload));if(typeof data.body!=='string'||!data.body.trim()||data.body.length>2000)return;setMessages(items=>[...items,{id:crypto.randomUUID(),author:participant.name||'Participante',body:data.body,time:new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}),mine:false}].slice(-200))}catch{}});
+  room.on(RoomEvent.DataReceived,(payload,participant,_kind,topic)=>{if(disposed||!participant)return;try{const data=JSON.parse(new TextDecoder().decode(payload));if(topic==='noza-transcript'){if(typeof data.id!=='string'||typeof data.text!=='string'||!data.text.trim()||data.text.length>2000)return;appendSegment({id:participant.identity+':'+data.id,speakerId:participant.identity,speaker:participant.name||'Participante',text:data.text.trim(),at:Date.now(),local:false});return;}if(topic!=='noza-chat')return;if(typeof data.body!=='string'||!data.body.trim()||data.body.length>2000)return;setMessages(items=>[...items,{id:crypto.randomUUID(),author:participant.name||'Participante',body:data.body,time:new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}),mine:false}].slice(-200))}catch{}});
   void (async()=>{
    try{
     const current=new URL(location.href);const response=await fetch('/api/space/token',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({room:current.searchParams.get('room')||''})});const data=await response.json();if(disposed)return;
@@ -57,7 +61,9 @@ export function useSpaceRoom(stream:MediaStream|null,cameraOn:boolean,micOn:bool
   }).catch(()=>setError('Não foi possível publicar câmera ou microfone.'));
  },[stream,cameraOn,micOn,connected]);
  const sendMessage=useCallback(async(body:string)=>{const room=roomRef.current;const clean=body.trim().slice(0,2000);if(!room||!connected||!clean)return false;try{await room.localParticipant.publishData(new TextEncoder().encode(JSON.stringify({body:clean})),{reliable:true,topic:'noza-chat'});setMessages(items=>[...items,{id:crypto.randomUUID(),author:'Você',body:clean,time:new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}),mine:true}].slice(-200));return true}catch{setError('Não foi possível enviar a mensagem.');return false}},[connected]);
- return {participants,error,messages,sendMessage,connected,host};
+ const publishTranscript=useCallback(async(text:string)=>{const clean=text.trim().slice(0,2000);const room=roomRef.current;if(!room||!connected||!clean)return false;const id=crypto.randomUUID();appendSegment({id:room.localParticipant.identity+':'+id,speakerId:room.localParticipant.identity,speaker:room.localParticipant.name||'Você',text:clean,at:Date.now(),local:true});try{await room.localParticipant.publishData(new TextEncoder().encode(JSON.stringify({id,text:clean})),{reliable:true,topic:'noza-transcript'});return true}catch{setError('A fala foi registrada localmente, mas não foi compartilhada com a sala.');return false}},[connected,appendSegment]);
+ const getTranscript=useCallback(()=>transcriptRef.current.slice(),[]);
+ return {participants,error,messages,sendMessage,connected,host,segments,publishTranscript,getTranscript};
 }
 export function ParticipantMedia({person}:{person:RoomParticipant}){
  const ref=useRef<HTMLVideoElement>(null);

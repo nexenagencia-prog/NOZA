@@ -10,7 +10,7 @@ import {analysisThemeClass,analysisThemeVars} from '../analysis-theme.mjs';
 import './analysis.css';
 import '../analysis-theme.css';
 
-type Recording={id:string;title:string;phrase?:string;thumbnail?:string;performance?:number;src?:string;duration?:number;uploadedAt?:string;analysis?:{summary?:string;skills?:{skill:string;score:number;confidence:number;evidence:string;action:string;reading?:string}[];next_action?:string}};
+type Recording={id:string;title:string;phrase?:string;thumbnail?:string;performance?:number;src?:string;duration?:number;uploadedAt?:string;transcript?:string;analysis?:{mode?:string;observations?:{title:string;evidence:string;action:string}[];limitations?:string;summary?:string;skills?:{skill:string;score:number;confidence:number;evidence:string;action:string;reading?:string}[];next_action?:string}};
 type Metric={label:string;value:number;copy:string;Icon:typeof MessageCircle;action?:string};
 
 const SELECTED_KEY='zyvo-selected-analysis';
@@ -96,7 +96,9 @@ export default function AnalysisPageClient(){
 
         <div className="analysis-metrics">{metrics.map(({label,value,copy,Icon,action})=><article className={"analysis-metric analysis-panel"+(selectedMetric?.label===label?" selected":"")} key={label} role="button" tabIndex={0} onClick={()=>setSelectedMetric({label,value,copy,Icon,action})} onKeyDown={event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();setSelectedMetric({label,value,copy,Icon,action})}}}><div className="analysis-mini-ring" style={{'--score':`${value*3.6}deg`} as CSSProperties}><strong>{value}%</strong></div><Icon/><h3>{label}</h3><p>{copy}</p><div className="analysis-bar"><i style={{width:`${value}%`}}/></div></article>)}</div>
 
-        <aside className="analysis-insights analysis-panel"><h3><Sparkles/> Principais insights</h3>{metrics.length&&strongest&&weakest?<><div><p><strong>{strongest.label} · {strongest.value}%</strong><span>{strongest.copy}</span></p></div><div><p><strong>{weakest.label} · {weakest.value}%</strong><span>{weakest.copy}</span></p></div><div><p><strong>Próximo passo</strong><span>{recording?.analysis?.next_action||'Sem ação registrada.'}</span></p></div></>:<p>Nenhuma análise baseada em evidências disponível. Os indicadores só aparecem após uma análise real.</p>}</aside>
+        <aside className="analysis-insights analysis-panel"><h3><Sparkles/> Principais insights</h3>{metrics.length&&strongest&&weakest?<><div><p><strong>{strongest.label} · {strongest.value}%</strong><span>{strongest.copy}</span></p></div><div><p><strong>{weakest.label} · {weakest.value}%</strong><span>{weakest.copy}</span></p></div><div><p><strong>Próximo passo</strong><span>{recording?.analysis?.next_action||'Sem ação registrada.'}</span></p></div></>:<p>{recording?.analysis?.summary||'Nenhuma análise baseada em evidências disponível. Os indicadores só aparecem após uma análise real.'}</p>}</aside>
+        {recording?.analysis?.observations?.length? <article className="analysis-panel" style={{padding:20}}><h3>Feedback da conversa · observações</h3>{recording.analysis.observations.map((item,i)=><div key={i} style={{marginTop:14}}><strong>{item.title}</strong><p>{item.evidence}</p><p>{item.action}</p></div>)}<p>{recording.analysis.limitations}</p><p>{recording.analysis.next_action}</p></article>:null}
+        {recording?.transcript&&<article className="analysis-panel" style={{padding:20}}><h3>Transcrição da reunião</h3><p style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere',maxHeight:360,overflow:'auto'}}>{recording.transcript}</p></article>}
       </section>
     </section>
   </main>;
