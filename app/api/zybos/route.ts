@@ -1,3 +1,4 @@
+import {createServerSupabaseClient} from '../../../lib/supabase/server';
 import { NextResponse } from 'next/server';
 
 type ChatMessage = {
@@ -39,6 +40,9 @@ function cleanChatText(value:string){
 }
 
 export async function POST(request: Request){
+ if(process.env.NOZA_ENABLE_AI!=='true')return NextResponse.json({error:'AI_DISABLED',message:'A análise por IA está desativada para evitar consumo não autorizado.'},{status:503});
+  const session=await createServerSupabaseClient().then(s=>s.auth.getUser()).catch(()=>null);
+  if(!session?.data.user)return NextResponse.json({error:'UNAUTHORIZED'},{status:401});
   try{
     const apiKey=process.env.OPENAI_API_KEY;
     if(!apiKey){
@@ -67,7 +71,7 @@ export async function POST(request: Request){
         'Content-Type':'application/json'
       },
       body:JSON.stringify({
-        model:process.env.NOZA_MODEL||process.env.ZYVO_MODEL||'gpt-5.6-luna',
+        model:process.env.NOZA_MODEL||process.env.ZYVO_MODEL||'gpt-4.1-mini',
         instructions:SYSTEM_PROMPT,
         input:conversation,
         max_output_tokens:1800,

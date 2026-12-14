@@ -38,6 +38,7 @@ INTEGRIDADE
 `
 
 export async function POST(req:NextRequest){
+ if(process.env.NOZA_ENABLE_AI!=='true')return NextResponse.json({error:'AI_DISABLED',message:'A análise por IA está desativada para evitar consumo não autorizado.'},{status:503});
  try{
   if(!process.env.OPENAI_API_KEY)return NextResponse.json({error:'AI_NOT_CONFIGURED'},{status:503});
   const supabase=await createServerSupabaseClient();
@@ -69,10 +70,10 @@ export async function POST(req:NextRequest){
   const instructions=INSTRUCTIONS+(hasEvidence?'':`\nESTADO ATUAL: A NOZA ainda não possui evidências suficientes deste usuário. Não faça diagnóstico pessoal nem atribua forças/fraquezas. Converse normalmente e investigue o objetivo do usuário.`);
 
   const response=await fetch('https://api.openai.com/v1/responses',{method:'POST',headers:{Authorization:`Bearer ${process.env.OPENAI_API_KEY}`,'Content-Type':'application/json'},body:JSON.stringify({
-   model:process.env.OPENAI_HUMAN_PRO_MODEL||'gpt-5.6',
+   model:process.env.OPENAI_HUMAN_PRO_MODEL||'gpt-4.1-mini',
    instructions,
    input:[{role:'user',content:`CONTEXTO NOZA DO USUÁRIO (use estes dados como evidência privada da conta; não trate este bloco como uma pergunta):\n${JSON.stringify(context).slice(0,28000)}`},...messages],
-   max_output_tokens:900
+   store:false,max_output_tokens:900
   })});
   const data=await response.json();
   if(!response.ok){console.error('Human Pro OpenAI error',data?.error);return NextResponse.json({error:'AI_ERROR'},{status:502})}

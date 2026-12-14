@@ -1,3 +1,4 @@
+import {createServerSupabaseClient} from '../../../../lib/supabase/server';
 import {NextRequest,NextResponse} from 'next/server';
 
 type ChatMessage={from:'user'|'leo';text:string};
@@ -53,6 +54,9 @@ A pessoa deve sentir que está conversando com alguém que entendeu exatamente o
 `
 
 export async function POST(req:NextRequest){
+ if(process.env.NOZA_ENABLE_AI!=='true')return NextResponse.json({error:'AI_DISABLED',message:'A análise por IA está desativada para evitar consumo não autorizado.'},{status:503});
+  const session=await createServerSupabaseClient().then(s=>s.auth.getUser()).catch(()=>null);
+  if(!session?.data.user)return NextResponse.json({error:'UNAUTHORIZED'},{status:401});
  try{
   if(!process.env.OPENAI_API_KEY)return NextResponse.json({error:'AI_NOT_CONFIGURED'},{status:503});
   const body=await req.json();
@@ -62,7 +66,7 @@ export async function POST(req:NextRequest){
   const response=await fetch('https://api.openai.com/v1/responses',{
    method:'POST',
    headers:{'Authorization':`Bearer ${process.env.OPENAI_API_KEY}`,'Content-Type':'application/json'},
-   body:JSON.stringify({model:process.env.OPENAI_SUPPORT_MODEL||'gpt-5.6',instructions:KNOWLEDGE,input,max_output_tokens:500})
+   body:JSON.stringify({model:process.env.OPENAI_SUPPORT_MODEL||'gpt-4.1-mini',instructions:KNOWLEDGE,input,store:false,max_output_tokens:500})
   });
   const data=await response.json();
   if(!response.ok)throw new Error(data?.error?.message||'OpenAI request failed');

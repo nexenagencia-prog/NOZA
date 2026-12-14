@@ -12,7 +12,7 @@ export async function sendAgendaEmail(guests:Guest[],subject:string,title:string
   if(!key||!from)return{configured:false,total:to.length,sent:0,failed:0};
 
   const roomPath='/space?room='+encodeURIComponent(id);
-  const loginUrl='https://noza-silk.vercel.app/login?next='+encodeURIComponent(roomPath);
+  const loginUrl=(process.env.NEXT_PUBLIC_SITE_URL||'https://noza-silk.vercel.app').replace(/\/+$/,'')+'/login?next='+encodeURIComponent(roomPath);
   let sent=0,failed=0;
   await Promise.all(to.map(async address=>{
     try{

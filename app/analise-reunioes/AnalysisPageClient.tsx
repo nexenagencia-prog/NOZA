@@ -10,37 +10,14 @@ import {analysisThemeClass,analysisThemeVars} from '../analysis-theme.mjs';
 import './analysis.css';
 import '../analysis-theme.css';
 
-type Recording={id:string;title:string;phrase?:string;thumbnail?:string;performance?:number;src?:string};
-type Metric={label:string;value:number;copy:string;Icon:typeof MessageCircle};
+type Recording={id:string;title:string;phrase?:string;thumbnail?:string;performance?:number;src?:string;duration?:number;uploadedAt?:string;analysis?:{summary?:string;skills?:{skill:string;score:number;confidence:number;evidence:string;action:string;reading?:string}[];next_action?:string}};
+type Metric={label:string;value:number;copy:string;Icon:typeof MessageCircle;action?:string};
 
 const SELECTED_KEY='zyvo-selected-analysis';
 const RECORDINGS_KEY='zyvo-recordings';
-const labels=[
-  ['Comunicação','Impacto da mensagem, reação e mudança de atenção.',MessageCircle],
-  ['Clareza','Onde sua ideia foi entendida — e onde exigiu reconstrução.',Mic2],
-  ['Escuta','Quanto sua resposta realmente usou o que o outro revelou.',Headphones],
-  ['Objetividade','Momentos em que você continuou após o ponto já estar claro.',Target],
-  ['Perguntas','Perguntas que revelaram motivação, risco, urgência e decisão.',CircleHelp],
-  ['Argumentação','Se seus argumentos responderam à motivação real do outro.',MessageCircle],
-  ['Condução','Janelas de decisão abertas, aproveitadas ou perdidas.',Users],
-] as const;
-
-const participantPhotos=[
-  'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=80&q=85',
-  'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=80&q=85',
-  'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&w=80&q=85',
-  'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=80&q=85',
-  'https://images.unsplash.com/photo-1560250097-0b93528c311a?auto=format&fit=crop&w=80&q=85',
-];
-
-function clamp(value:number,min=55,max=98){return Math.max(min,Math.min(max,value))}
-function seedFrom(recording:Recording){return [...String(recording.id||recording.title||'zyvo')].reduce((sum,char)=>sum+char.charCodeAt(0),0)}
-function buildMetrics(recording:Recording):Metric[]{
-  const seed=seedFrom(recording);
-  const stars=clamp(Number(recording.performance||4),1,5);
-  const base=66+stars*5;
-  const offsets=[6,9,2,-5,7,0,4];
-  return labels.map(([label,copy,Icon],index)=>({label,copy,Icon,value:clamp(base+offsets[index]+((seed*(index+3))%9)-4)}));
+function buildMetrics(recording:Recording|null):Metric[]{
+ const skills=recording?.analysis?.skills;
+ return Array.isArray(skills)?skills.filter(s=>typeof s.skill==='string'&&Number.isFinite(s.score)&&s.score>=0&&s.score<=100&&typeof s.evidence==='string'&&s.evidence.trim()&&s.confidence>=0.5).map(s=>({label:s.skill,value:Math.round(s.score),copy:s.evidence,action:s.action,Icon:MessageCircle})):[];
 }
 function readRecordings():Recording[]{
   try{
@@ -72,14 +49,14 @@ export default function AnalysisPageClient(){
   useEffect(()=>{
     const list=readRecordings();
     setRecordings(list);
-    setRecording(readSelected()??list[0]??{id:'default',title:'Reunião de planejamento',phrase:'Estratégia, proposta e próximos passos.',thumbnail:'/skills-card.png',performance:4});
+    setRecording(readSelected()??list[0]??null);
   },[]);
 
-  const metrics=useMemo(()=>buildMetrics(recording??{id:'default',title:'Reunião de planejamento',performance:4}),[recording]);
-  const score=Math.round(metrics.reduce((sum,item)=>sum+item.value,0)/metrics.length);
+  const metrics=useMemo(()=>buildMetrics(recording),[recording]);
+  const score=metrics.length?Math.round(metrics.reduce((sum,item)=>sum+item.value,0)/metrics.length):null;
   const sorted=[...metrics].sort((a,b)=>b.value-a.value);
   const strongest=sorted[0];
-  const weakest=sorted.at(-1)!;
+  const weakest=sorted.at(-1);
   const currentIndex=recording?recordings.findIndex(item=>item.id===recording.id):-1;
   const canNavigate=recordings.length>1&&currentIndex>=0;
   const selectIndex=(index:number)=>{
@@ -94,9 +71,9 @@ export default function AnalysisPageClient(){
   const thumb=recording?.thumbnail||'/skills-card.png';
   const metricFeedback=selectedMetric?{
     title:selectedMetric.label,
-    headline:selectedMetric.value>=88?'Ponto forte desta reunião':selectedMetric.value>=78?'Performance consistente':'Oportunidade de evolução',
-    evidence:`Nesta reunião, ${selectedMetric.copy.charAt(0).toLowerCase()+selectedMetric.copy.slice(1)} O indicador registrado foi de ${selectedMetric.value}%.`,
-    action:selectedMetric.value>=88?'Mantenha esse padrão e observe em quais contextos ele gera mais resposta do outro lado.':selectedMetric.value>=78?'Repita o comportamento nos próximos encontros e procure reduzir as oscilações nos momentos de maior pressão.':'Na próxima reunião, escolha um momento específico para praticar esta skill e compare o resultado com este histórico.'
+    headline:'Evidência observada na reunião',
+    evidence:selectedMetric.copy,
+    action:selectedMetric.action||'Nenhuma ação registrada.'
   }:null;
   return <main className="app-shell analysis-page">
     <AppSidebar/>
@@ -107,21 +84,19 @@ export default function AnalysisPageClient(){
 
         <div className="analysis-video">
           {recording?.src?<video src={recording.src} poster={thumb} controls preload="metadata"/>:<div className="analysis-video-image" style={{backgroundImage:`url(${thumb})`}}/>}
-          {!recording?.src&&<button className="analysis-video-play" aria-label="Reproduzir"><Play fill="currentColor"/></button>}
-          <time>48:12</time><Maximize2 className="analysis-expand"/>
+          {!recording?.src&&<span className="analysis-video-play" aria-label="Gravação indisponível">Sem vídeo</span>}
+          {recording?.duration!=null&&<time>{Math.floor(recording.duration/60)} min</time>}
           <button className="analysis-video-nav left" disabled={!canNavigate} onClick={()=>selectIndex(currentIndex-1)} aria-label="Vídeo anterior"><ChevronLeft/></button>
           <button className="analysis-video-nav right" disabled={!canNavigate} onClick={()=>selectIndex(currentIndex+1)} aria-label="Próximo vídeo"><ChevronRight/></button>
         </div>
 
-        <article className="analysis-meeting analysis-panel"><div className="analysis-date"><CalendarDays/>10 de setembro de 2026 • 14:00</div><h2>{recording?.title||'Reunião de planejamento'}</h2><p>{recording?.phrase||'Estratégia, proposta e próximos passos.'}</p><div className="analysis-people"><div className="analysis-avatars">{participantPhotos.map((photo,index)=><img src={photo} alt={`Participante ${index+1}`} key={photo}/>)}<b>+1</b></div><span>6 participantes • 48 min</span></div></article>
+        <article className="analysis-meeting analysis-panel"><div className="analysis-date"><CalendarDays/>{recording?.uploadedAt?new Date(recording.uploadedAt).toLocaleString('pt-BR'):'Data não registrada'}</div><h2>{recording?.title||'Nenhuma reunião selecionada'}</h2><p>{recording?.phrase||'Selecione uma gravação real.'}</p></article>
 
-        <article className={"analysis-score analysis-panel"+(metricFeedback?" is-feedback":"")}>{metricFeedback?<div className="analysis-skill-feedback"><button onClick={()=>setSelectedMetric(null)} aria-label="Voltar ao score geral"><ChevronLeft/></button><span>HISTÓRICO DE SKILLS · ESTA REUNIÃO</span><h2>{metricFeedback.title}</h2><strong>{selectedMetric!.value}%</strong><h3>{metricFeedback.headline}</h3><p>{metricFeedback.evidence}</p><div><b>PRÓXIMO AJUSTE</b><p>{metricFeedback.action}</p></div><small>Este feedback fica vinculado a esta reunião no histórico.</small></div>:<div className="analysis-score-ring" style={{'--analysis-score':`${score}%`} as CSSProperties}><div><strong>{score}</strong><span>/100</span><b>Score geral</b><em>↑ +6,4%</em><small>vs. última análise</small></div></div>}</article>
+        <article className={"analysis-score analysis-panel"+(metricFeedback?" is-feedback":"")}>{metricFeedback?<div className="analysis-skill-feedback"><button onClick={()=>setSelectedMetric(null)} aria-label="Voltar ao score geral"><ChevronLeft/></button><span>HISTÓRICO DE SKILLS · ESTA REUNIÃO</span><h2>{metricFeedback.title}</h2><strong>{selectedMetric!.value}%</strong><h3>{metricFeedback.headline}</h3><p>{metricFeedback.evidence}</p><div><b>PRÓXIMO AJUSTE</b><p>{metricFeedback.action}</p></div><small>Este feedback fica vinculado a esta reunião no histórico.</small></div>:<div className="analysis-score-ring" style={{'--analysis-score':`${score??0}%`} as CSSProperties}><div><strong>{score??'—'}</strong>{score!==null&&<span>/100</span>}<b>Score geral</b><small>{score===null?'Evidência insuficiente':'Baseado nas skills analisadas'}</small></div></div>}</article>
 
-        <div className="analysis-metrics">{metrics.map(({label,value,copy,Icon})=><article className={"analysis-metric analysis-panel"+(selectedMetric?.label===label?" selected":"")} key={label} role="button" tabIndex={0} onClick={()=>setSelectedMetric({label,value,copy,Icon})} onKeyDown={event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();setSelectedMetric({label,value,copy,Icon})}}}><div className="analysis-mini-ring" style={{'--score':`${value*3.6}deg`} as CSSProperties}><strong>{value}%</strong></div><Icon/><h3>{label}</h3><p>{copy}</p><div className="analysis-bar"><i style={{width:`${value}%`}}/></div></article>)}</div>
+        <div className="analysis-metrics">{metrics.map(({label,value,copy,Icon,action})=><article className={"analysis-metric analysis-panel"+(selectedMetric?.label===label?" selected":"")} key={label} role="button" tabIndex={0} onClick={()=>setSelectedMetric({label,value,copy,Icon,action})} onKeyDown={event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();setSelectedMetric({label,value,copy,Icon,action})}}}><div className="analysis-mini-ring" style={{'--score':`${value*3.6}deg`} as CSSProperties}><strong>{value}%</strong></div><Icon/><h3>{label}</h3><p>{copy}</p><div className="analysis-bar"><i style={{width:`${value}%`}}/></div></article>)}</div>
 
-        <aside className="analysis-insights analysis-panel"><h3><Sparkles/> Principais insights</h3><div><b>↑</b><p><strong>{strongest.label} é o principal ponto forte · {strongest.value}%</strong><span>Maior evidência de performance nesta gravação.</span></p></div><div><b>!</b><p><strong>{weakest.label} pede mais atenção · {weakest.value}%</strong><span>É a skill com maior margem de evolução nesta reunião.</span></p></div><div><b>◎</b><p><strong>Score individual desta reunião: {score}/100</strong><span>Os indicadores exibidos pertencem somente a esta gravação.</span></p></div><div><b>→</b><p><strong>Próximo passo</strong><span>Use os pontos fortes como base e ataque a menor nota na próxima reunião.</span></p></div></aside>
-
-        <div className="analysis-stats"><article><strong>8</strong><span>Reuniões<br/>analisadas</span></article><article><strong>6</strong><span>Alta evidência<br/>de performance</span></article><article><strong>91%</strong><span>Meta de evolução<br/>(82/90)</span></article><article><strong>12h</strong><span>Tempo total<br/>analisado</span></article></div>
+        <aside className="analysis-insights analysis-panel"><h3><Sparkles/> Principais insights</h3>{metrics.length&&strongest&&weakest?<><div><p><strong>{strongest.label} · {strongest.value}%</strong><span>{strongest.copy}</span></p></div><div><p><strong>{weakest.label} · {weakest.value}%</strong><span>{weakest.copy}</span></p></div><div><p><strong>Próximo passo</strong><span>{recording?.analysis?.next_action||'Sem ação registrada.'}</span></p></div></>:<p>Nenhuma análise baseada em evidências disponível. Os indicadores só aparecem após uma análise real.</p>}</aside>
       </section>
     </section>
   </main>;
