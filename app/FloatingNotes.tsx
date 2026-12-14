@@ -69,7 +69,7 @@ export default function FloatingNotes({ mode, onClose }: { mode: FloatingNotesMo
 
     try {
       const { data: { user }, error: authError } = await supabase.auth.getUser();
-      if (authError) return;
+      if (authError) throw authError;
       if (!user) {
         setBusy(false);
         return;
@@ -148,7 +148,7 @@ export default function FloatingNotes({ mode, onClose }: { mode: FloatingNotesMo
     // Cloud sync is optional and never blocks creating/saving the note locally.
     try {
       const { data: { user }, error: authError } = await supabase.auth.getUser();
-      if (authError) return;
+      if (authError) throw authError;
       if (!user) return;
 
       const payload = {
